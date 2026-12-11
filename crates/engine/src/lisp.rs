@@ -394,20 +394,43 @@ impl Session {
                         continue;
                     }
                     if run.blocking {
-                        let answer = run.inputs.pop_front().unwrap_or(Value::Nil);
-                        let input = match &answer {
-                            Value::Nil => Input::Enter,
-                            Value::Cons(_) if answer.as_point().is_some() => {
-                                let p = answer.as_point().unwrap_or([0.0, 0.0, 0.0]);
-                                Input::Point(cadcraft_geom::Vec2::new(p[0], p[1]))
+                        match run.inputs.pop_front() {
+                            // No scripted answer left: resume nil and cancel the command
+                            // still running, as a pause with no answer did before scripted
+                            // inputs. An invented Enter could accept a prompt's default and
+                            // edit the drawing instead of cancelling.
+                            None => {
+                                run.machine.resume(Value::Nil);
+                                if self.running.is_some() {
+                                    self.cancel();
+                                }
                             }
-                            Value::Str(s) if s.is_empty() => Input::Enter,
-                            _ => Input::Text(value::to_text(&answer, false)),
-                        };
-                        if let Err(e) = self.input_to_command(input) {
-                            self.echo(e.to_string());
+                            Some(answer) => {
+                                // An explicit nil or empty string is an Enter.
+                                let input = match &answer {
+                                    Value::Nil => Input::Enter,
+                                    Value::Cons(_) if answer.as_point().is_some() => {
+                                        let p = answer.as_point().unwrap_or([0.0, 0.0, 0.0]);
+                                        Input::Point(cadcraft_geom::Vec2::new(p[0], p[1]))
+                                    }
+                                    Value::Str(s) if s.is_empty() => Input::Enter,
+                                    _ => Input::Text(value::to_text(&answer, false)),
+                                };
+                                if let Err(e) = self.input_to_command(input) {
+                                    self.echo(e.to_string());
+                                }
+                                // Resuming a pause advances no Yield slice, so count it
+                                // against the cap here: a routine looping on pause with
+                                // scripted Enters must still stop.
+                                run.steps = run.steps.saturating_add(SLICE);
+                                if run.steps > BLOCKING_CAP {
+                                    self.lisp.run = Some(run);
+                                    self.lisp_error(LispError::quit(format!("routine stopped after {BLOCKING_CAP} steps")));
+                                    return;
+                                }
+                                run.machine.resume(Value::Nil);
+                            }
                         }
-                        run.machine.resume(Value::Nil);
                         self.lisp.run = Some(run);
                         continue;
                     }

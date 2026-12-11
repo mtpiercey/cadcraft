@@ -68,3 +68,25 @@ fn lisp_command_pause_uses_scripted_inputs() {
     assert!(stdout.contains("(10.0 5.0 0.0)"), "{stdout}");
     assert!(!stdout.contains("*Cancel*"), "{stdout}");
 }
+
+/// A blocking pause whose scripted inputs run out cancels the command it left running, instead
+/// of being fed an invented Enter; an explicit empty answer is an Enter and ends the line.
+#[test]
+fn lisp_pause_without_a_scripted_answer_cancels_but_an_explicit_enter_ends_the_line() {
+    let run_line = |inputs: &str| {
+        let code = format!(r#"lisp {{"code": "(command \"_.line\" pause pause pause) (cdr (assoc 11 (entget (entlast))))", "inputs": {inputs}}}"#);
+        let out = Command::new(env!("CARGO_BIN_EXE_cadcraft-cli")).args(["run", "--metric", "--cmd", &code]).output().unwrap();
+        let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+        assert!(out.status.success(), "{:?}: {stdout} {}", out.status, String::from_utf8_lossy(&out.stderr));
+        stdout
+    };
+    // Two points for the two pauses that pick, none left for the third: cancelled, no line.
+    let cancelled = run_line("[[0, 0], [10, 5]]");
+    assert!(cancelled.contains("*Cancel*"), "{cancelled}");
+    // The third pause answered explicitly (empty string, then nil): Enter ends the line at (10, 5).
+    for inputs in ["[[0, 0], [10, 5], \"\"]", "[[0, 0], [10, 5], null]"] {
+        let ended = run_line(inputs);
+        assert!(ended.contains("(10.0 5.0 0.0)"), "{ended}");
+        assert!(!ended.contains("*Cancel*"), "{ended}");
+    }
+}
