@@ -338,7 +338,7 @@ mod native {
         if let Err(e) = std::fs::remove_file(path)
             && e.kind() != std::io::ErrorKind::NotFound
         {
-            log::warn!("autosave: could not remove {}: {e}", path.display());
+            log::warn!("autosave: could not remove file: {e}");
         }
     }
 
