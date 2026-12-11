@@ -303,7 +303,7 @@ fn write_list(path: &Path, list: &[String]) -> bool {
     if let Some(dir) = path.parent()
         && let Err(e) = std::fs::create_dir_all(dir)
     {
-        log::warn!("block library: could not create {}: {e}", dir.display());
+        log::warn!("block library: could not create directory: {e}");
     }
     crate::atomic_write::write_atomic(path, &bytes).is_ok()
 }
