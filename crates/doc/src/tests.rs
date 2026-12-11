@@ -1328,3 +1328,13 @@ fn a_viewport_zoom_rounded_off_a_listed_scale_takes_that_scale() {
     assert!(same_factor(d.viewport_anno_factor(zoom), 48.0));
     assert!(same_factor(d.viewport_anno_factor(47.0), 47.0));
 }
+
+/// Two listed scales within a millionth of each other: a viewport at the second takes the second,
+/// not the first the list happens to hold.
+#[test]
+fn a_viewport_zoom_takes_the_closest_listed_scale_within_reach() {
+    let mut d = Drawing::new_imperial();
+    d.scales = vec![AnnoScale::new("1:1", 1.0, 1.0), AnnoScale::new("near 1:1", 1.0, 1.000_000_5)];
+    assert_eq!(d.viewport_anno_factor(1.000_000_5), 1.000_000_5);
+    assert_eq!(d.viewport_anno_factor(1.0), 1.0);
+}
