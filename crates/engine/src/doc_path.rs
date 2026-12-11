@@ -54,13 +54,20 @@ mod tests {
 
     #[test]
     fn unresolved_folder_message_keeps_the_os_error_but_not_the_folder() {
-        let folder = std::env::temp_dir().join("client-jane-doe-missing").join("sub");
+        // An isolated folder this run creates, with a child that is never made: canonicalize
+        // on it fails the same way on every machine, instead of depending on nobody having
+        // created the fixed path under the shared temp directory first.
+        let base = std::env::temp_dir().join(format!("client-jane-doe-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let folder = base.join("sub");
         let e = std::fs::canonicalize(&folder).unwrap_err();
         let msg = unresolved_message(&e);
         assert!(msg.contains("can't be resolved"));
         assert!(msg.contains(&e.to_string()));
-        assert!(!msg.contains("client-jane-doe-missing"));
+        assert!(!msg.contains("client-jane-doe"));
         assert_eq!(drawing_folder(Some(&folder.join("a.dxf"))), None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
