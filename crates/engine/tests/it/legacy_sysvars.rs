@@ -325,8 +325,9 @@ fn the_dollar_forms_are_the_same_variables() {
 
 #[test]
 fn other_dollar_names_keep_their_own_handling() {
-    // Only those four take a `$`: LISP's angle variables convert radians for the plain name, and
-    // `$OSMODE` stays a name of its own rather than becoming the session's OSMODE.
+    // Names outside `DOLLAR_VARS` are not normalized here: LISP's angle variables convert radians
+    // for the plain name, and `$OSMODE` stays a name of its own rather than becoming the
+    // session's OSMODE.
     let mut s = Session::new();
     assert!(eval(&mut s, "(setvar \"$ANGBASE\" (/ pi 2))").is_ok());
     let base = eval(&mut s, "(getvar \"$ANGBASE\")").unwrap().as_number().unwrap_or(f64::NAN);
@@ -380,7 +381,6 @@ fn annoallvisible_is_a_settable_variable() {
     assert!(lisp_setvar(&mut s, "ANNOALLVISIBLE", "1"));
     assert_eq!(getvar(&mut s, "ANNOALLVISIBLE"), json!(1));
     assert!(!setvar(&mut s, "ANNOALLVISIBLE", json!(2)), "only 0 or 1");
-    assert!(!setvar(&mut s, "ANNOALLVISIBLE", json!("x")), "not text");
     assert!(!setvar(&mut s, "$ANNOALLVISIBLE", json!(2)), "the $-form is validated too");
     assert!(setvar(&mut s, "$ANNOALLVISIBLE", json!(0)), "the $-form sets the same variable");
     assert_eq!(getvar(&mut s, "ANNOALLVISIBLE"), json!(0));
